@@ -108,6 +108,19 @@ export const contentVersions = mysqlTable('content_versions', {
   createdAt: timestamp('created_at').notNull().defaultNow(),
 }, (table) => [uniqueIndex('content_versions_content_version_unique').on(table.contentId, table.version)]);
 
+export const publisherAccounts = mysqlTable('publisher_accounts', {
+  id: varchar('id', { length: 36 }).primaryKey(),
+  platform: mysqlEnum('platform', ['zhihu', 'baijiahao', 'toutiao', 'sohu']).notNull(),
+  account: varchar('account', { length: 160 }).notNull(),
+  label: varchar('label', { length: 160 }),
+  status: mysqlEnum('status', ['unknown', 'ready', 'authentication_required', 'error']).notNull().default('unknown'),
+  lastCheckedAt: timestamp('last_checked_at'),
+  lastError: text('last_error'),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
+}, (table) => [uniqueIndex('publisher_accounts_platform_account_unique').on(table.platform, table.account)]);
+
 export const publicationRecords = mysqlTable('publication_records', {
   id: varchar('id', { length: 36 }).primaryKey(),
   contentId: varchar('content_id', { length: 36 }).notNull().references(() => contentItems.id),

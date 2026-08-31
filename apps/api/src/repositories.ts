@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import type { DatabaseConnection } from './db/client.js';
-import { brandAliases, brands, contentItems, contentVersions, detectionRuns, effectSnapshots, monitoringTasks, publicationRecords, promptGroups, prompts } from './db/schema.js';
+import { brandAliases, brands, contentItems, contentVersions, detectionRuns, effectSnapshots, monitoringTasks, publicationRecords, publisherAccounts, promptGroups, prompts } from './db/schema.js';
 import type { ProviderAnswer, VisibilityAnalysis } from '@geov4/domain';
 
 export interface BrandRecord {
@@ -64,6 +64,19 @@ export type ContentStatus = 'draft' | 'review' | 'approved' | 'archived';
 export type PublicationPlatform = 'zhihu' | 'baijiahao' | 'toutiao' | 'sohu';
 export interface ContentVersionRecord { id: string; contentId: string; version: number; bodyMarkdown: string; evidenceUrls: string[]; changeNote: string | null }
 export interface ContentRecord { id: string; brandId: string; promptId: string | null; title: string; status: ContentStatus; versions: ContentVersionRecord[] }
+export type PublisherAccountStatus = 'unknown' | 'ready' | 'authentication_required' | 'error';
+export interface PublisherAccountRecord {
+  id: string;
+  platform: PublicationPlatform;
+  account: string;
+  label: string | null;
+  status: PublisherAccountStatus;
+  lastCheckedAt: Date | null;
+  lastError: string | null;
+  active: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
 export interface PublicationRecord { id: string; contentId: string; versionId: string; platform: PublicationPlatform; account: string; status: 'prepared' | 'drafted' | 'published' | 'failed'; idempotencyKey: string; canonicalUrl: string | null; notes: string | null; publishedAt: Date | null }
 export interface EffectRecord { id: string; publicationId: string; baselineRunId: string; followupRunId: string; mentionDelta: number; rankDelta: number | null; citationDelta: number }
 
@@ -100,6 +113,14 @@ export interface Repositories {
     create(input: { brandId: string; promptId?: string | null; title: string; bodyMarkdown: string; evidenceUrls: string[] }): Promise<ContentRecord>;
     addVersion(id: string, input: { bodyMarkdown: string; evidenceUrls: string[]; changeNote?: string | null }): Promise<ContentRecord | null>;
     setStatus(id: string, status: ContentStatus): Promise<ContentRecord | null>;
+  };
+  publisherAccounts: {
+    list(): Promise<PublisherAccountRecord[]>;
+    get(id: string): Promise<PublisherAccountRecord | null>;
+    create(input: { platform: PublicationPlatform; account: string; label?: string | null }): Promise<PublisherAccountRecord>;
+    update(id: string, input: { label?: string | null; active?: boolean }): Promise<PublisherAccountRecord | null>;
+    archive(id: string): Promise<boolean>;
+    setSessionStatus(id: string, input: { status: PublisherAccountStatus; lastError?: string | null; checkedAt?: Date }): Promise<PublisherAccountRecord | null>;
   };
   publications: {
     list(): Promise<PublicationRecord[]>;
@@ -198,6 +219,29 @@ export function createMySqlRepositories(connection: DatabaseConnection): Reposit
       async addVersion(id, input) { if (!(await hydrateContent(id))) return null; const latest = (await db.select().from(contentVersions).where(eq(contentVersions.contentId, id)).orderBy(desc(contentVersions.version)).limit(1))[0]; await db.insert(contentVersions).values({ id: randomUUID(), contentId: id, version: (latest?.version ?? 0) + 1, ...input }); return hydrateContent(id); },
       async setStatus(id, status) { const result = await db.update(contentItems).set({ status }).where(eq(contentItems.id, id)); return result[0].affectedRows ? hydrateContent(id) : null; },
     },
+    publisherAccounts: {
+      list: () => db.select().from(publisherAccounts).orderBy(asc(publisherAccounts.createdAt)) as Promise<PublisherAccountRecord[]>,
+      async get(id) { return (await db.select().from(publisherAccounts).where(eq(publisherAccounts.id, id)).limit(1))[0] ?? null; },
+      async create(input) {
+        const duplicate = (await db.select({ id: publisherAccounts.id }).from(publisherAccounts).where(and(eq(publisherAccounts.platform, input.platform), eq(publisherAccounts.account, input.account))).limit(1))[0];
+        if (duplicate) throw new Error('publisher_account_exists');
+        const id = randomUUID();
+        await db.insert(publisherAccounts).values({ id, platform: input.platform, account: input.account, label: input.label ?? null });
+        return (await this.get(id))!;
+      },
+      async update(id, input) {
+        const result = await db.update(publisherAccounts).set(input).where(eq(publisherAccounts.id, id));
+        return result[0].affectedRows ? this.get(id) : null;
+      },
+      async archive(id) {
+        const result = await db.update(publisherAccounts).set({ active: false }).where(eq(publisherAccounts.id, id));
+        return result[0].affectedRows > 0;
+      },
+      async setSessionStatus(id, input) {
+        const result = await db.update(publisherAccounts).set({ status: input.status, lastError: input.lastError ?? null, lastCheckedAt: input.checkedAt ?? new Date() }).where(eq(publisherAccounts.id, id));
+        return result[0].affectedRows ? this.get(id) : null;
+      },
+    },
     publications: {
       list: () => db.select().from(publicationRecords).orderBy(asc(publicationRecords.createdAt)),
       async get(id) { return (await db.select().from(publicationRecords).where(eq(publicationRecords.id, id)).limit(1))[0] ?? null; },
@@ -217,7 +261,7 @@ export function createMemoryRepositories(): Repositories {
   const promptRows = new Map<string, PromptRecord>();
   const detectionRows = new Map<string, DetectionRecord>();
   const taskRows = new Map<string, MonitoringTaskRecord>();
-  const contentRows = new Map<string, ContentRecord>(); const publicationRows = new Map<string, PublicationRecord>(); const effectRows = new Map<string, EffectRecord>();
+  const contentRows = new Map<string, ContentRecord>(); const publisherAccountRows = new Map<string, PublisherAccountRecord>(); const publicationRows = new Map<string, PublicationRecord>(); const effectRows = new Map<string, EffectRecord>();
   return {
     brands: {
       async list() { return [...brandRows.values()]; },
@@ -250,6 +294,19 @@ export function createMemoryRepositories(): Repositories {
       async create(input) { const id = randomUUID(); const row: ContentRecord = { id, brandId: input.brandId, promptId: input.promptId ?? null, title: input.title, status: 'draft', versions: [{ id: randomUUID(), contentId: id, version: 1, bodyMarkdown: input.bodyMarkdown, evidenceUrls: input.evidenceUrls, changeNote: null }] }; contentRows.set(id, row); return row; },
       async addVersion(id, input) { const row = contentRows.get(id); if (!row) return null; const version: ContentVersionRecord = { id: randomUUID(), contentId: id, version: row.versions.length + 1, bodyMarkdown: input.bodyMarkdown, evidenceUrls: input.evidenceUrls, changeNote: input.changeNote ?? null }; const updated = { ...row, versions: [...row.versions, version] }; contentRows.set(id, updated); return updated; },
       async setStatus(id, status) { const row = contentRows.get(id); if (!row) return null; const updated = { ...row, status }; contentRows.set(id, updated); return updated; },
+    },
+    publisherAccounts: {
+      async list() { return [...publisherAccountRows.values()]; },
+      async get(id) { return publisherAccountRows.get(id) ?? null; },
+      async create(input) {
+        if ([...publisherAccountRows.values()].some((row) => row.platform === input.platform && row.account === input.account)) throw new Error('publisher_account_exists');
+        const now = new Date();
+        const row: PublisherAccountRecord = { id: randomUUID(), platform: input.platform, account: input.account, label: input.label ?? null, status: 'unknown', lastCheckedAt: null, lastError: null, active: true, createdAt: now, updatedAt: now };
+        publisherAccountRows.set(row.id, row); return row;
+      },
+      async update(id, input) { const row = publisherAccountRows.get(id); if (!row) return null; const updated = { ...row, ...input, updatedAt: new Date() }; publisherAccountRows.set(id, updated); return updated; },
+      async archive(id) { const row = publisherAccountRows.get(id); if (!row) return false; publisherAccountRows.set(id, { ...row, active: false, updatedAt: new Date() }); return true; },
+      async setSessionStatus(id, input) { const row = publisherAccountRows.get(id); if (!row) return null; const checkedAt = input.checkedAt ?? new Date(); const updated = { ...row, status: input.status, lastError: input.lastError ?? null, lastCheckedAt: checkedAt, updatedAt: checkedAt }; publisherAccountRows.set(id, updated); return updated; },
     },
     publications: {
       async list() { return [...publicationRows.values()]; }, async get(id) { return publicationRows.get(id) ?? null; }, async create(input) { const duplicate = [...publicationRows.values()].find((row) => row.idempotencyKey === input.idempotencyKey); if (duplicate) return duplicate; const row: PublicationRecord = { id: randomUUID(), ...input, status: 'prepared', canonicalUrl: null, notes: null, publishedAt: null }; publicationRows.set(row.id, row); return row; },
