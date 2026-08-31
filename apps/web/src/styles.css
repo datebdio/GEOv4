@@ -23,3 +23,8 @@ body { margin: 0; min-width: 1180px; }
 .disclaimer { margin-top: 14px; color: #8b95a7; font-size: 12px; }
 .opportunity-filter { margin-bottom: 16px; }
 .export-preview { margin-top: 16px; font-family: ui-monospace, monospace; }
+.account-cell { display: flex; flex-direction: column; gap: 2px; }
+.account-key { color: #98a2b3; font-size: 12px; }
+.bootstrap-tip { margin-top: 16px; padding: 12px 14px; border: 1px dashed #cfd8e6; border-radius: 8px; background: #fafcff; color: #667085; font-size: 13px; }
+.bootstrap-tip code { padding: 2px 5px; border-radius: 4px; background: #eef3f9; color: #173b70; }
+.publish-hint { margin-top: 14px; }

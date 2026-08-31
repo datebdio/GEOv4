@@ -29,25 +29,28 @@ Status: Core vertical slice implemented; deployment baseline in verification
 - Comparable pre/post publication effect snapshots
 - Evidence-aware AI content generation service
 - Authenticated idempotent HTTP publication dispatch protocol
+- Publisher account registry, browser-session health API and enterprise account console
+- Publication preparation restricted to registered active accounts with pre-dispatch session gating
+- Encrypted Provider configuration registry with model discovery, connection tests and dynamic detection routing
+- Detection token usage and estimated provider cost persistence
 
 ## In Progress
 
 - Production deployment verification
-- Authenticated account acceptance on each target platform
+- One-time authenticated account bootstrap and live acceptance on each target platform
 
 ## Not Started
 
-- Additional AI Provider adapters beyond OpenAI-compatible APIs
 - Redis task execution
 - Authenticated platform sessions and live draft/publish acceptance
 
 ## Next Milestone
 
-Complete isolated browser publishing connectors and authenticated acceptance.
+Complete authenticated session bootstrap and live draft/publish acceptance on the four target platforms.
 
 ## Latest Verification
 
-- Automated tests: 17 passed (API 12, domain 3, connector 2).
+- Automated tests: 26 passed (API 17, domain 3, connector 6).
 - Bundled Chromium launch and DOM rendering smoke passed.
 - Type checks: web, API and domain passed.
 - Production build: web, API and domain passed.

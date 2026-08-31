@@ -17,6 +17,7 @@ services:
       API_PORT: 3100
       DATABASE_URL: mysql://geov4:${MYSQL_PASSWORD}@mysql:3306/geov4
       RUN_MIGRATIONS: "true"
+      PROVIDER_CREDENTIAL_KEY: ${PROVIDER_CREDENTIAL_KEY:?set PROVIDER_CREDENTIAL_KEY}
       MIGRATIONS_DIR: ./drizzle
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}

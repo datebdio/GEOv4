@@ -58,6 +58,23 @@ export const prompts = mysqlTable('prompts', {
   updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
 }, (table) => [index('prompts_group_active_idx').on(table.groupId, table.active)]);
 
+export const providerConfigs = mysqlTable('provider_configs', {
+  id: varchar('id', { length: 36 }).primaryKey(),
+  name: varchar('name', { length: 160 }).notNull(),
+  kind: mysqlEnum('kind', ['openai-compatible', 'anthropic', 'gemini']).notNull(),
+  baseUrl: varchar('base_url', { length: 500 }),
+  defaultModel: varchar('default_model', { length: 160 }).notNull(),
+  encryptedApiKey: text('encrypted_api_key').notNull(),
+  inputCostMicrosPerMillion: int('input_cost_micros_per_million').notNull().default(0),
+  outputCostMicrosPerMillion: int('output_cost_micros_per_million').notNull().default(0),
+  active: boolean('active').notNull().default(true),
+  lastTestStatus: mysqlEnum('last_test_status', ['unknown', 'ok', 'error']).notNull().default('unknown'),
+  lastTestAt: timestamp('last_test_at'),
+  lastError: text('last_error'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
+}, (table) => [uniqueIndex('provider_configs_name_unique').on(table.name)]);
+
 export const detectionRuns = mysqlTable('detection_runs', {
   id: varchar('id', { length: 36 }).primaryKey(),
   promptId: varchar('prompt_id', { length: 36 }).notNull().references(() => prompts.id),
@@ -70,6 +87,9 @@ export const detectionRuns = mysqlTable('detection_runs', {
   errorCode: varchar('error_code', { length: 120 }),
   errorMessage: text('error_message'),
   latencyMs: int('latency_ms'),
+  inputTokens: int('input_tokens'),
+  outputTokens: int('output_tokens'),
+  estimatedCostMicros: int('estimated_cost_micros'),
   requestedAt: timestamp('requested_at').notNull().defaultNow(),
   completedAt: timestamp('completed_at'),
 }, (table) => [index('detection_prompt_time_idx').on(table.promptId, table.requestedAt)]);
@@ -107,6 +127,19 @@ export const contentVersions = mysqlTable('content_versions', {
   changeNote: varchar('change_note', { length: 500 }),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 }, (table) => [uniqueIndex('content_versions_content_version_unique').on(table.contentId, table.version)]);
+
+export const publisherAccounts = mysqlTable('publisher_accounts', {
+  id: varchar('id', { length: 36 }).primaryKey(),
+  platform: mysqlEnum('platform', ['zhihu', 'baijiahao', 'toutiao', 'sohu']).notNull(),
+  account: varchar('account', { length: 160 }).notNull(),
+  label: varchar('label', { length: 160 }),
+  status: mysqlEnum('status', ['unknown', 'ready', 'authentication_required', 'error']).notNull().default('unknown'),
+  lastCheckedAt: timestamp('last_checked_at'),
+  lastError: text('last_error'),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow().onUpdateNow(),
+}, (table) => [uniqueIndex('publisher_accounts_platform_account_unique').on(table.platform, table.account)]);
 
 export const publicationRecords = mysqlTable('publication_records', {
   id: varchar('id', { length: 36 }).primaryKey(),

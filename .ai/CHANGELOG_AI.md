@@ -62,3 +62,25 @@ Next: provider credentials, real provider adapter and persisted detection execut
 - Added default draft-only mode, Bearer authentication, persistent idempotency and screenshot evidence.
 - Acquired and supply-chain checked the browser dependencies through Offline Bridge.
 - Verified a real bundled Chromium launch and DOM-rendering smoke test.
+
+## 2026-08-31 — Publisher account and session foundation
+
+- Added a publisher account registry for Zhihu, Baijiahao, Toutiao and Sohu with archive semantics.
+- Added connector-backed session health checks without storing plaintext passwords or cookies in the API database.
+- Added one-time interactive Chromium session bootstrap using isolated per-platform/account browser profiles.
+- Added session classification for editor-ready, authentication-required and unknown states.
+- Hardened browser profile path resolution against traversal and unsafe account identifiers.
+- Added a Drizzle migration for publisher account state and health metadata.
+- Expanded verified tests to 23 total: API 14, domain 3 and connector 6.
+- Added the enterprise publisher-account console with registration, session checking and archive actions.
+- Bound publication preparation to active registered accounts and require a live `ready` browser session before automated dispatch.
+- Verified all 23 tests, full type checks, API/domain builds and the Web production build in the sandbox.
+- Hardened pnpm 11 CI installs with explicit `allowBuilds` for reviewed lifecycle scripts, disabled the default 24-hour release-age gate for the frozen lockfile workflow, and disabled implicit pre-command reinstalls.
+
+Next: perform one-time authenticated bootstrap and live draft/publish acceptance for real accounts, then complete container/server acceptance.
+
+## 2026-08-31 — Clean-runner typecheck ordering
+
+- Made the root `typecheck` command build `@geov4/domain` before recursive workspace type checking.
+- This removes the hidden dependency on a previously generated `packages/domain/dist` directory and makes fresh GitHub runners reproducible.
+- Reproduced the CI failure by deleting Domain build output, then verified the corrected cold-start typecheck path.

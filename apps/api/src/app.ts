@@ -23,6 +23,7 @@ const brandSchema = z.object({ name: z.string().trim().min(1).max(160), website:
 const promptSchema = z.object({ groupId: z.string().uuid().nullable().default(null), question: z.string().trim().min(2).max(5000), locale: z.string().min(2).max(20).default('zh-CN'), intent: z.enum(['informational', 'commercial', 'transactional', 'navigational']), priority: z.number().int().min(0).max(100).default(50), tags: z.array(z.string().trim().min(1).max(80)).default([]), active: z.boolean().optional() });
 const taskSchema = z.object({ name: z.string().trim().min(1).max(160), promptId: z.string().uuid(), provider: z.string().min(1), model: z.string().max(160).nullable().default(null), schedule: z.string().trim().min(1).max(80), active: z.boolean().optional() });
 const platformSchema = z.enum(['zhihu', 'baijiahao', 'toutiao', 'sohu']);
+const publisherAccountSchema = z.object({ platform: platformSchema, account: z.string().trim().min(1).max(160), label: z.string().trim().min(1).max(160).nullable().optional() }).strict();
 const contentSchema = z.object({ brandId: z.string().uuid(), promptId: z.string().uuid().nullable().optional(), title: z.string().trim().min(1).max(300), bodyMarkdown: z.string().trim().min(20), evidenceUrls: z.array(z.string().url()).default([]) });
 
 export function createApp(repositories: Repositories, detections?: DetectionService, services?: { contentGeneration?: ContentGenerationService; publication?: PublicationService }) {
@@ -127,12 +128,40 @@ export function createApp(repositories: Repositories, detections?: DetectionServ
     const latest = content.versions.at(-1)!; return renderChannelContent({ platform: query.data.platform, title: content.title, bodyMarkdown: latest.bodyMarkdown });
   });
 
+  app.get('/api/v1/publisher-accounts', () => repositories.publisherAccounts.list());
+  app.get('/api/v1/publisher-accounts/:id', async (request, reply) => {
+    const account = await repositories.publisherAccounts.get((request.params as { id: string }).id);
+    return account ?? reply.code(404).send({ error: 'publisher_account_not_found' });
+  });
+  app.post('/api/v1/publisher-accounts', async (request, reply) => {
+    const input = publisherAccountSchema.safeParse(request.body); if (!input.success) return reply.code(400).send({ error: input.error.flatten() });
+    try { return reply.code(201).send(await repositories.publisherAccounts.create(input.data)); }
+    catch (error) { return reply.code(error instanceof Error && error.message === 'publisher_account_exists' ? 409 : 500).send({ error: error instanceof Error ? error.message : 'publisher_account_create_failed' }); }
+  });
+  app.patch('/api/v1/publisher-accounts/:id', async (request, reply) => {
+    const input = z.object({ label: z.string().trim().min(1).max(160).nullable().optional(), active: z.boolean().optional() }).strict().refine((value) => value.label !== undefined || value.active !== undefined, 'empty_update').safeParse(request.body);
+    if (!input.success) return reply.code(400).send({ error: input.error.flatten() });
+    return (await repositories.publisherAccounts.update((request.params as { id: string }).id, input.data)) ?? reply.code(404).send({ error: 'publisher_account_not_found' });
+  });
+  app.delete('/api/v1/publisher-accounts/:id', async (request, reply) => (await repositories.publisherAccounts.archive((request.params as { id: string }).id)) ? reply.code(204).send() : reply.code(404).send({ error: 'publisher_account_not_found' }));
+  app.post('/api/v1/publisher-accounts/:id/check', async (request, reply) => {
+    if (!services?.publication) return reply.code(503).send({ error: 'publisher_connector_unavailable' });
+    try { return await services.publication.checkAccount((request.params as { id: string }).id); }
+    catch (error) {
+      const message = error instanceof Error ? error.message : 'publisher_session_check_failed';
+      const status = message === 'publisher_account_not_found' ? 404 : message === 'publisher_account_archived' ? 409 : 502;
+      return reply.code(status).send({ error: message });
+    }
+  });
+
   app.get('/api/v1/publications', () => repositories.publications.list());
   app.post('/api/v1/publications', async (request, reply) => {
     const input = z.object({ contentId: z.string().uuid(), versionId: z.string().uuid(), platform: platformSchema, account: z.string().trim().min(1).max(160) }).safeParse(request.body); if (!input.success) return reply.code(400).send({ error: input.error.flatten() });
     const content = await repositories.contents.get(input.data.contentId); if (!content) return reply.code(404).send({ error: 'content_not_found' });
     if (content.status !== 'approved') return reply.code(409).send({ error: 'content_not_approved' });
     if (!content.versions.some((version) => version.id === input.data.versionId)) return reply.code(404).send({ error: 'version_not_found' });
+    const publisherAccount = (await repositories.publisherAccounts.list()).find((item) => item.active && item.platform === input.data.platform && item.account === input.data.account);
+    if (!publisherAccount) return reply.code(409).send({ error: 'publisher_account_not_registered' });
     const idempotencyKey = createHash('sha256').update(`${input.data.contentId}:${input.data.versionId}:${input.data.platform}:${input.data.account}`).digest('hex');
     return reply.code(201).send(await repositories.publications.create({ ...input.data, idempotencyKey }));
   });

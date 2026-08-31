@@ -28,6 +28,9 @@
 - [x] Effect tracking comparison API
 - [x] Isolated browser publisher connector runtime
 - [x] Zhihu, Baijiahao, Toutiao and Sohu browser drivers
+- [x] Publisher account registry and session-health APIs
+- [x] One-time authenticated session bootstrap CLI
+- [x] Publisher account/session management UI
 - [ ] One-time authenticated session bootstrap for each real account
 - [ ] Live draft/publish acceptance on each real account
 
