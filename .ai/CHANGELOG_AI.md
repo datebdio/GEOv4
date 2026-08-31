@@ -78,3 +78,9 @@ Next: provider credentials, real provider adapter and persisted detection execut
 - Hardened pnpm 11 CI installs with explicit `allowBuilds` for reviewed lifecycle scripts, disabled the default 24-hour release-age gate for the frozen lockfile workflow, and disabled implicit pre-command reinstalls.
 
 Next: perform one-time authenticated bootstrap and live draft/publish acceptance for real accounts, then complete container/server acceptance.
+
+## 2026-08-31 — Clean-runner typecheck ordering
+
+- Made the root `typecheck` command build `@geov4/domain` before recursive workspace type checking.
+- This removes the hidden dependency on a previously generated `packages/domain/dist` directory and makes fresh GitHub runners reproducible.
+- Reproduced the CI failure by deleting Domain build output, then verified the corrected cold-start typecheck path.
