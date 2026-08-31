@@ -1,3 +1,12 @@
 packages:
   - apps/*
   - packages/*
+
+# pnpm 11 enables a 24-hour minimum release age and strict dependency-build
+# approval by default. This repository relies on a reviewed, frozen lockfile in
+# CI and explicitly allows the lifecycle scripts required by the toolchain.
+minimumReleaseAge: 0
+verifyDepsBeforeRun: false
+allowBuilds:
+  core-js: true
+  esbuild: true

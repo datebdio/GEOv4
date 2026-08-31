@@ -75,5 +75,6 @@ Next: provider credentials, real provider adapter and persisted detection execut
 - Added the enterprise publisher-account console with registration, session checking and archive actions.
 - Bound publication preparation to active registered accounts and require a live `ready` browser session before automated dispatch.
 - Verified all 23 tests, full type checks, API/domain builds and the Web production build in the sandbox.
+- Hardened pnpm 11 CI installs with explicit `allowBuilds` for reviewed lifecycle scripts, disabled the default 24-hour release-age gate for the frozen lockfile workflow, and disabled implicit pre-command reinstalls.
 
 Next: perform one-time authenticated bootstrap and live draft/publish acceptance for real accounts, then complete container/server acceptance.
