@@ -53,6 +53,11 @@ export class PublicationService {
     const publication = await this.repositories.publications.get(id); if (!publication) throw new Error('publication_not_found');
     const content = await this.repositories.contents.get(publication.contentId); if (!content || content.status !== 'approved') throw new Error('content_not_approved');
     const version = content.versions.find((item) => item.id === publication.versionId); if (!version) throw new Error('version_not_found');
+    const publisherAccount = (await this.repositories.publisherAccounts.list()).find((item) => item.active && item.platform === publication.platform && item.account === publication.account);
+    if (!publisherAccount) throw new Error('publisher_account_not_registered');
+    const session = await this.connector.sessionStatus({ platform: publication.platform, account: publication.account });
+    await this.repositories.publisherAccounts.setSessionStatus(publisherAccount.id, { status: session.status, checkedAt: session.checkedAt ? new Date(session.checkedAt) : new Date(), lastError: null });
+    if (session.status !== 'ready') throw new Error('publisher_authentication_required');
     const rendered = renderChannelContent({ platform: publication.platform, title: content.title, bodyMarkdown: version.bodyMarkdown });
     try {
       const result = await this.connector.dispatch({ platform: publication.platform, account: publication.account, idempotencyKey: publication.idempotencyKey, title: rendered.title, markdown: rendered.markdown, html: rendered.html });

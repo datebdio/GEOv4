@@ -29,11 +29,13 @@ Status: Core vertical slice implemented; deployment baseline in verification
 - Comparable pre/post publication effect snapshots
 - Evidence-aware AI content generation service
 - Authenticated idempotent HTTP publication dispatch protocol
+- Publisher account registry, browser-session health API and enterprise account console
+- Publication preparation restricted to registered active accounts with pre-dispatch session gating
 
 ## In Progress
 
 - Production deployment verification
-- Authenticated account acceptance on each target platform
+- One-time authenticated account bootstrap and live acceptance on each target platform
 
 ## Not Started
 
@@ -43,11 +45,11 @@ Status: Core vertical slice implemented; deployment baseline in verification
 
 ## Next Milestone
 
-Complete isolated browser publishing connectors and authenticated acceptance.
+Complete authenticated session bootstrap and live draft/publish acceptance on the four target platforms.
 
 ## Latest Verification
 
-- Automated tests: 17 passed (API 12, domain 3, connector 2).
+- Automated tests: 23 passed (API 14, domain 3, connector 6).
 - Bundled Chromium launch and DOM rendering smoke passed.
 - Type checks: web, API and domain passed.
 - Production build: web, API and domain passed.

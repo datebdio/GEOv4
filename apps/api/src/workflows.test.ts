@@ -17,6 +17,7 @@ describe('content generation and publishing workflow', () => {
     const repositories = createMemoryRepositories(); const brand = await repositories.brands.create({ name: 'GEOv4' });
     const content = await repositories.contents.create({ brandId: brand.id, title: '测试发布', bodyMarkdown: '这是一段足够长的测试发布正文，用于验证隔离连接器。', evidenceUrls: [] });
     await repositories.contents.setStatus(content.id, 'approved'); const version = content.versions[0];
+    await repositories.publisherAccounts.create({ platform: 'toutiao', account: '企业账号', label: '头条主账号' });
     const publication = await repositories.publications.create({ contentId: content.id, versionId: version.id, platform: 'toutiao', account: '企业账号', idempotencyKey: 'same-key' });
     const connector: PublisherConnector = {
       async dispatch(input) { expect(input.idempotencyKey).toBe('same-key'); return { status: 'published', canonicalUrl: 'https://www.toutiao.com/article/123', evidence: 'remote-id:123' }; },
@@ -36,7 +37,6 @@ describe('content generation and publishing workflow', () => {
     const checked = await new PublicationService(repositories, connector).checkAccount(account.id);
     expect(checked).toMatchObject({ status: 'ready', lastError: null, active: true });
     expect(checked.lastCheckedAt?.toISOString()).toBe('2026-08-31T07:30:00.000Z');
-    expect(checked).not.toHaveProperty('password');
-    expect(checked).not.toHaveProperty('cookies');
+    expect(checked).not.toHaveProperty('password'); expect(checked).not.toHaveProperty('cookies');
   });
 });
